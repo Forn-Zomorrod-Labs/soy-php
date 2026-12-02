@@ -1,0 +1,107 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+// SPDX-FileCopyrightText: 2026 Wert1209yt
+// SPDX-License-Identifier: Apache-2.0
+
+$autoload = [__DIR__ . '/../vendor/autoload.php', __DIR__ . '/../autoload.php'];
+foreach ($autoload as $a) {
+    if (is_file($a)) {
+        require $a;
+        break;
+    }
+}
+
+use Soy\Compiler\Compiler;
+use Soy\Compiler\SoyException;
+
+function usage(): never
+{
+    fwrite(STDERR, <<<TXT
+Usage: soyc [options] [--srcs a.soy,b.soy,dir] [files...]
+
+  --srcs LIST                  comma separated .soy files or directories
+  --outputPathFormat FORMAT    output path, placeholders: {INPUT_DIRECTORY} {INPUT_FILE_NAME}
+                               {INPUT_FILE_NAME_NO_EXT} (default: {INPUT_DIRECTORY}/{INPUT_FILE_NAME_NO_EXT}.php)
+  --outDir DIR                 shorthand for --outputPathFormat DIR/{INPUT_FILE_NAME_NO_EXT}.php
+  --phpNamespace NS            prefix for generated PHP namespaces
+  --compileTimeGlobalsFile F   file with "name = value" lines
+  --allowRuntimeGlobals        do not fail on globals that are not defined at compile time
+  --help
+
+TXT);
+    exit(2);
+}
+
+$args = array_slice($argv, 1);
+$srcs = [];
+$format = '{INPUT_DIRECTORY}/{INPUT_FILE_NAME_NO_EXT}.php';
+$opts = [];
+$globalsFile = null;
+for ($i = 0; $i < count($args); $i++) {
+    $a = $args[$i];
+    $val = static function () use (&$i, $args): string {
+        if (!isset($args[$i + 1])) {
+            usage();
+        }
+        return $args[++$i];
+    };
+    switch ($a) {
+        case '--help': case '-h': usage();
+        case '--srcs': foreach (explode(',', $val()) as $s) { $srcs[] = $s; } break;
+        case '--outputPathFormat': $format = $val(); break;
+        case '--outDir': $format = rtrim($val(), '/') . '/{INPUT_FILE_NAME_NO_EXT}.php'; break;
+        case '--phpNamespace': $opts['phpNamespace'] = $val(); break;
+        case '--compileTimeGlobalsFile': $globalsFile = $val(); break;
+        case '--allowRuntimeGlobals': $opts['allowRuntimeGlobals'] = true; break;
+        default:
+            if (str_starts_with($a, '--')) {
+                fwrite(STDERR, "Unknown option $a\n");
+                usage();
+            }
+            $srcs[] = $a;
+    }
+}
+if (!$srcs) {
+    usage();
+}
+if ($globalsFile !== null) {
+    $opts['globals'] = Compiler::parseGlobals((string)file_get_contents($globalsFile));
+}
+
+$files = [];
+foreach ($srcs as $s) {
+    if (is_dir($s)) {
+        $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($s, FilesystemIterator::SKIP_DOTS));
+        foreach ($it as $f) {
+            if ($f->isFile() && strtolower($f->getExtension()) === 'soy') {
+                $files[] = $f->getPathname();
+            }
+        }
+    } else {
+        $files[] = $s;
+    }
+}
+
+$status = 0;
+foreach ($files as $file) {
+    try {
+        $res = Compiler::compileFile($file, $opts);
+        $out = strtr($format, [
+            '{INPUT_DIRECTORY}' => dirname($file),
+            '{INPUT_FILE_NAME}' => basename($file),
+            '{INPUT_FILE_NAME_NO_EXT}' => pathinfo($file, PATHINFO_FILENAME),
+        ]);
+        if (!is_dir(dirname($out))) {
+            mkdir(dirname($out), 0777, true);
+        }
+        file_put_contents($out, $res['code']);
+        fwrite(STDOUT, "$file -> $out (" . count($res['templates']) . " templates, " . count($res['delegates']) . " deltemplates)\n");
+    } catch (SoyException $e) {
+        fwrite(STDERR, 'error: ' . $e->getMessage() . "\n");
+        $status = 1;
+    }
+}
+exit($status);
