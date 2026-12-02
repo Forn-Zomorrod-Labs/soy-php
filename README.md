@@ -36,18 +36,13 @@ Key features:
 * The `mbstring` and `json` extensions.
 
 ## Installation
-
-soy-php has no third-party dependencies. Use either of the following approaches.
-
-**Bundled autoloader.** Copy the project to your machine and include the autoloader:
-
-```php
-require '/path/to/soy-php/autoload.php';
+```bash
+composer require forn-zomorrod-labs/soy-php
 ```
-
-**Composer.** Add the project as a
-[path repository](https://getcomposer.org/doc/05-repositories.md#path) in your
-`composer.json`, and then require `soy-php/closure-templates`.
+And just load composer:
+```php
+require 'vendor/autoload.php';
+```
 
 ## Quickstart
 
@@ -89,7 +84,7 @@ the cache directory on first use, and recompiles it when the source file changes
 To compile ahead of time instead, use the command-line compiler:
 
 ```shell
-php bin/soyc --outDir build templates/
+php vendor/forn-zomorrod-labs/soy-php/bin/soyc --outDir build templates/
 ```
 
 See the [command-line reference](docs/cli.md) for all options.

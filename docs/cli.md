@@ -6,7 +6,7 @@ or deployment step.
 ## Synopsis
 
 ```shell
-php bin/soyc [options] [--srcs LIST] [FILE_OR_DIRECTORY...]
+php vendor/forn-zomorrod-labs/soy-php/bin/soyc [options] [--srcs LIST] [FILE_OR_DIRECTORY...]
 ```
 
 You can pass sources with `--srcs`, as positional arguments, or both. Directories are

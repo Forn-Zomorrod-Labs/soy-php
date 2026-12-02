@@ -40,7 +40,7 @@ Create a `Soy` instance, tell it where your templates are, and call `render`:
 
 ```php
 <?php
-require __DIR__ . '/autoload.php';
+require __DIR__ . '/vendor/autoload.php';
 
 use Soy\Soy;
 
